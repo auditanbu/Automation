@@ -44,6 +44,9 @@ async function main() {
   }
   console.log(`[step2] Page loaded: "${await page.title()}"`);
 
+  // --- Dismiss the "Alert" popup that EPFO shows on load, if present ---
+  await dismissAlertPopup(page);
+
   // --- Fill username ---
   const usernameField = await findFirstMatch(page, config.selectors.username);
   if (!usernameField) {
@@ -93,6 +96,23 @@ async function main() {
 
   await browser.close();
   console.log('[step2] Browser closed. Done.');
+}
+
+/**
+ * EPFO shows a dismissible "Alert" popup on page load that sits on top of
+ * the login form and blocks clicks/typing. This closes it if it's there.
+ * Safe to call even if no popup appears - it just times out quickly and
+ * moves on.
+ */
+async function dismissAlertPopup(page) {
+  const okButton = page.getByRole('button', { name: 'OK', exact: true });
+  try {
+    await okButton.waitFor({ state: 'visible', timeout: 4000 });
+    await okButton.click();
+    console.log('[step2] Dismissed the "Alert" popup.');
+  } catch {
+    console.log('[step2] No alert popup appeared (or it closed on its own) - continuing.');
+  }
 }
 
 /**
