@@ -1,0 +1,13 @@
+{
+  "name": "epfo-automation",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Playwright automation for the EPFO Unified Portal (Employer) - Create Service workflow",
+  "type": "commonjs",
+  "scripts": {
+    "step1": "node src/step1-open-login.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}
