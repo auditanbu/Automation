@@ -42,6 +42,7 @@ On macOS and Linux, drop the `.cmd` - plain `npm` and `npx` are correct there.
 | Step | What it does | Command |
 | --- | --- | --- |
 | 1 | Opens a visible browser on the EPFO employer login page | `npm.cmd run step1` |
+| 2 | Fills dummy username/password, pauses 15s for you to enter the CAPTCHA and click Login | `npm.cmd run step2` |
 
 ## Notes
 
