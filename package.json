@@ -5,6 +5,8 @@
   "description": "Playwright automation for the EPFO Unified Portal (Employer) - Create Service workflow",
   "type": "commonjs",
   "scripts": {
+    "setup": "node src/setup-secrets.js",
+    "inspect": "node src/inspect-page.js",
     "step1": "node src/step1-open-login.js",
     "step2": "node src/step2-login.js"
   },

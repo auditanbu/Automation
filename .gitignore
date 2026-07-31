@@ -1,4 +1,11 @@
 node_modules/
 screenshots/
 .env
+
+# Local credentials and member data - MUST NEVER be committed.
+secrets.local.json
+
+# Page dumps from "npm run inspect" - may contain member details on screen.
+page-elements.txt
+
 *.log

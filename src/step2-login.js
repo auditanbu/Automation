@@ -1,23 +1,27 @@
 /**
- * STEP 2 - Open the login page, fill in dummy Username/Password, then pause
- * so you can type the CAPTCHA yourself and click Login.
+ * STEP 2 - Open the login page, dismiss the Alert popup, fill in your real
+ * Username/Password, then wait while you type the CAPTCHA and click Sign In.
  *
- * Run with:   npm run step2
+ * Run with:   npm.cmd run step2
+ *
+ * Credentials come from secrets.local.json (git-ignored).
+ * Create it once with:   npm.cmd run setup
  *
  * What should happen:
  *   1. A Chromium window opens and loads the EPFO employer login page.
- *   2. The script types a dummy username and password into the form.
- *   3. The script pauses for ~15 seconds with a countdown in the terminal.
- *      During this pause: click into the CAPTCHA box, type what you see,
- *      then click the Login button yourself.
- *   4. After the pause, the browser stays open until you press Enter, so
- *      you can see whether the login worked.
+ *   2. The script clicks OK on the "Alert" popup.
+ *   3. The script types your username and password into the form.
+ *   4. The script waits, watching for you to finish. During this wait:
+ *      click into the CAPTCHA box, type what you see, then click Sign In.
+ *   5. The script detects whether the login actually succeeded and says so.
  */
 
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const config = require('./config');
+
+const secrets = config.loadSecrets(['username', 'password']);
 
 async function main() {
   console.log('[step2] Launching a visible Chromium browser...');
@@ -53,8 +57,8 @@ async function main() {
     await failWithHelp(page, browser, 'username', config.selectors.username);
     return;
   }
-  await usernameField.fill(config.dummyUsername);
-  console.log(`[step2] Typed dummy username into: ${usernameField._matchedSelector}`);
+  await usernameField.fill(secrets.username);
+  console.log(`[step2] Typed username into: ${usernameField._matchedSelector}`);
 
   // --- Fill password ---
   const passwordField = await findFirstMatch(page, config.selectors.password);
@@ -62,8 +66,8 @@ async function main() {
     await failWithHelp(page, browser, 'password', config.selectors.password);
     return;
   }
-  await passwordField.fill(config.dummyPassword);
-  console.log(`[step2] Typed dummy password into: ${passwordField._matchedSelector}`);
+  await passwordField.fill(secrets.password);
+  console.log(`[step2] Typed password into: ${passwordField._matchedSelector} (not shown)`);
 
   // --- Screenshot before the manual CAPTCHA step ---
   const shotDir = path.join(__dirname, '..', 'screenshots');
@@ -72,26 +76,41 @@ async function main() {
   await page.screenshot({ path: beforeShot, fullPage: true });
   console.log(`[step2] Screenshot saved to: ${beforeShot}`);
 
-  // --- Pause for manual CAPTCHA + Login click ---
+  // --- Wait for the manual CAPTCHA + Sign In click ---
   console.log('');
   console.log('=========================================================');
   console.log(' Username and password are filled in.');
-  console.log(' NOW: click the CAPTCHA box, type what you see, then click');
-  console.log(' the Login button yourself.');
+  console.log('');
+  console.log(' NOW, in the browser window:');
+  console.log('   1. Click the CAPTCHA box');
+  console.log('   2. Type the letters you see in the picture');
+  console.log('   3. Click "Sign In"');
+  console.log('');
+  console.log(' Take your time - this script waits and watches.');
   console.log('=========================================================');
-  await countdown(config.captchaPauseMs);
 
-  const afterShot = path.join(shotDir, 'step2-after-pause.png');
+  const loggedIn = await waitForLogin(page, config.loginWaitMs);
+
+  const afterShot = path.join(shotDir, 'step2-after-login.png');
   await page.screenshot({ path: afterShot, fullPage: true });
-  console.log(`[step2] Screenshot saved to: ${afterShot}`);
-  console.log(`[step2] Current URL: ${page.url()}`);
 
   console.log('');
-  console.log('=========================================================');
-  console.log(' Check the browser: did the login succeed (did the page');
-  console.log(' navigate to a dashboard / member area)?');
-  console.log(' Press ENTER here when you are done looking, to close it.');
-  console.log('=========================================================');
+  if (loggedIn) {
+    console.log('=========================================================');
+    console.log(' LOGIN SUCCEEDED.');
+    console.log(`  Now on: ${page.url()}`);
+    console.log('=========================================================');
+  } else {
+    console.log('=========================================================');
+    console.log(' Login not detected - still on the sign-in page.');
+    console.log(' Possible reasons: CAPTCHA typed wrong, wrong password,');
+    console.log(' or you ran out of time. Just run step2 again.');
+    console.log('=========================================================');
+  }
+  console.log(`[step2] Screenshot saved to: ${afterShot}`);
+
+  console.log('');
+  console.log(' Press ENTER here to close the browser.');
   await waitForEnter();
 
   await browser.close();
@@ -155,20 +174,36 @@ async function failWithHelp(page, browser, fieldName, triedSelectors) {
   process.exitCode = 1;
 }
 
-function countdown(ms) {
-  return new Promise((resolve) => {
-    let remaining = Math.ceil(ms / 1000);
-    process.stdout.write(`[step2] Waiting ${remaining}s... `);
-    const interval = setInterval(() => {
-      remaining -= 1;
-      process.stdout.write(`${remaining}s... `);
-      if (remaining <= 0) {
-        clearInterval(interval);
-        process.stdout.write('\n');
-        resolve();
-      }
-    }, 1000);
-  });
+/**
+ * Polls until the page leaves the sign-in screen, which is how we know the
+ * CAPTCHA + Sign In actually worked. Much friendlier than a fixed countdown:
+ * it finishes the moment you're in, and it doesn't give up too early.
+ *
+ * Returns true if login was detected, false if we ran out of time.
+ */
+async function waitForLogin(page, timeoutMs) {
+  const startUrl = page.url();
+  const deadline = Date.now() + timeoutMs;
+  let lastLogged = 0;
+
+  while (Date.now() < deadline) {
+    // The employer portal lands on a URL containing "home" / "dashboard" once
+    // signed in; either way it stops being the plain login URL.
+    const url = page.url();
+    if (url !== startUrl && !/\/epfo\/?$/.test(url)) {
+      return true;
+    }
+
+    const secondsLeft = Math.ceil((deadline - Date.now()) / 1000);
+    if (secondsLeft !== lastLogged && secondsLeft % 15 === 0) {
+      console.log(`[step2] Still waiting for sign-in... (${secondsLeft}s left)`);
+      lastLogged = secondsLeft;
+    }
+
+    await page.waitForTimeout(500);
+  }
+
+  return false;
 }
 
 function waitForEnter() {
