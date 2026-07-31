@@ -13,15 +13,35 @@ If you don't have it, install it from https://nodejs.org (pick the LTS version).
 Then, from inside this project folder:
 
 ```
-npm install
-npx playwright install chromium
+npm.cmd install
+npx.cmd playwright install chromium
 ```
+
+### Windows / PowerShell note
+
+Use `npm.cmd` and `npx.cmd` (not plain `npm` / `npx`) in PowerShell.
+
+By default PowerShell refuses to run `.ps1` script files, and npm ships one,
+so plain `npm` fails with:
+
+```
+npm.ps1 cannot be loaded because running scripts is disabled on this system.
+```
+
+The `.cmd` versions are unaffected, so `npm.cmd` works with no system changes.
+If you'd rather type plain `npm`, run this once and answer `Y`:
+
+```
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+On macOS and Linux, drop the `.cmd` - plain `npm` and `npx` are correct there.
 
 ## Steps
 
 | Step | What it does | Command |
 | --- | --- | --- |
-| 1 | Opens a visible browser on the EPFO employer login page | `npm run step1` |
+| 1 | Opens a visible browser on the EPFO employer login page | `npm.cmd run step1` |
 
 ## Notes
 
